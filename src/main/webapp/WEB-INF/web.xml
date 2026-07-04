@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+ https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <display-name>mavenproject2</display-name>
+
+    <!-- Login Servlet -->
+    <servlet>
+        <servlet-name>LoginServlet</servlet-name>
+        <servlet-class>com.mycompany.mavenproject2.LoginServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>LoginServlet</servlet-name>
+        <url-pattern>/LoginServlet</url-pattern>
+    </servlet-mapping>
+
+    <!-- Post Event Servlet -->
+    <servlet>
+        <servlet-name>PostEventServlet</servlet-name>
+        <servlet-class>com.mycompany.mavenproject2.PostEventServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>PostEventServlet</servlet-name>
+        <url-pattern>/PostEventServlet</url-pattern>
+    </servlet-mapping>
+
+    <!-- Add more servlets here if needed -->
+
+    <!-- Welcome page -->
+    <welcome-file-list>
+        <welcome-file>signup.jsp</welcome-file>
+    </welcome-file-list>
+
+</web-app>
