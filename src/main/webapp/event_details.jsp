@@ -2,6 +2,11 @@
 <%@ page import="java.io.*" %>
 <%@ page import="java.util.Base64" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+
+
+<%@ page import="java.io.*, java.net.*, java.net.http.*, java.nio.charset.StandardCharsets, java.time.*" %>
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -147,12 +152,12 @@
         }
 
         .date-time {
-            color: #fbbf24;
+            color: #fbbf24; /* Warm Amber */
             font-weight: 600;
         }
 
         .location {
-            color: #34d399;
+            color: #34d399; /* Vibrant Green */
             font-weight: 600;
         }
 
@@ -171,6 +176,7 @@
             padding-top: 1.5rem;
         }
 
+        /* Clean Functional Form Button Formats */
         .book-form {
             margin: 0;
             padding: 0;
@@ -203,6 +209,7 @@
             transform: translateY(0);
         }
 
+        /* Layout Fluid Adaptability breakpoints */
         @media (max-width: 900px) {
             .event-container {
                 flex-direction: column;
@@ -222,6 +229,23 @@
                 font-size: 2.5rem;
             }
         }
+        
+        
+        
+        .map-container{
+    margin-top:25px;
+}
+
+.map-container h3{
+    color:#fff;
+    margin-bottom:12px;
+}
+
+.map-container iframe{
+    width:100%;
+    border:none;
+    border-radius:15px;
+}
     </style>
 </head>
 <body>
@@ -241,53 +265,105 @@
 
 <%
     String eventName = request.getParameter("event_name");
-    int eventId = 0; 
-    String description = "No description available.";
-    String dateTime = "TBA";
-    String location = "TBA";
+    int eventId = 0; // Extracted variable definition to retain primary key context mapping
+    String description = "";
+    String dateTime = "";
+    String location = "";
     String base64Image = null;
 
+    // Database connection
     Connection conn = null;
     PreparedStatement stmt = null;
     ResultSet rs = null;
 
-    if (eventName != null && !eventName.trim().isEmpty()) {
-        try {
-            Class.forName("com.mysql.cj.jdbc.Driver");
-            
-            
-            conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/events_db", "root", "123456");
+    try {
+        Class.forName("com.mysql.cj.jdbc.Driver");
+        conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/events_db", "root", "123456");
 
-            String sql = "SELECT * FROM events WHERE event_name = ?";
-            stmt = conn.prepareStatement(sql);
-            stmt.setString(1, eventName);
-            rs = stmt.executeQuery();
+        // Query to get event details by name
+        String sql = "SELECT * FROM events WHERE event_name = ?";
+        stmt = conn.prepareStatement(sql);
+        stmt.setString(1, eventName);
+        rs = stmt.executeQuery();
 
-            if (rs.next()) {
-                eventId = rs.getInt("event_id"); 
-                description = rs.getString("description");
-                dateTime = rs.getString("date_time");
-                location = rs.getString("location");
-                Blob imageBlob = rs.getBlob("image");
+        if (rs.next()) {
+            eventId = rs.getInt("event_id"); // Pulling event_id directly from the record
+            description = rs.getString("description");
+            dateTime = rs.getString("date_time");
+            location = rs.getString("location");
+            Blob imageBlob = rs.getBlob("image");
 
-                if (imageBlob != null) {
-                    byte[] imageBytes = imageBlob.getBytes(1, (int) imageBlob.length());
-                    base64Image = Base64.getEncoder().encodeToString(imageBytes);
-                }
+            if (imageBlob != null) {
+                byte[] imageBytes = imageBlob.getBytes(1, (int) imageBlob.length());
+                base64Image = Base64.getEncoder().encodeToString(imageBytes);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        } finally {
-            if (rs != null) try { rs.close(); } catch(Exception e){}
-            if (stmt != null) try { stmt.close(); } catch(Exception e){}
-            if (conn != null) try { conn.close(); } catch(Exception e){}
         }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    } finally {
+        if (rs != null) rs.close();
+        if (stmt != null) stmt.close();
+        if (conn != null) conn.close();
     }
 %>
 
+
+
+
+<%
+    // 1. BACKEND CONTROL LAYER
+    String cityParam = location;
+    String apiKey = "279ce4af88bf295e91d320f35da50579"; // Paste your 32-character token here
+    String weatherData = null;
+    String temperature = "—";
+
+    if (cityParam != null && !cityParam.trim().isBlank()) {
+        try {
+            // Encode spaces to prevent broken URLs (e.g. "New York" to "New+York")
+            String encodedCity = URLEncoder.encode(cityParam.trim(), StandardCharsets.UTF_8);
+            String apiUrl = "https://api.openweathermap.org/data/2.5/weather?q=" + encodedCity + "&appid=" + apiKey + "&units=metric";
+            
+            
+            // Send backend outbound request
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest backendRequest = HttpRequest.newBuilder().uri(URI.create(apiUrl)).GET().build();
+            HttpResponse<String> backendResponse = client.send(backendRequest, HttpResponse.BodyHandlers.ofString());
+            
+            
+            if (backendResponse.statusCode() == 200) {
+                weatherData = backendResponse.body();
+                // Simple parsing to pull out the temperature value
+                int tempIndex = weatherData.indexOf("\"temp\":");
+                if (tempIndex != -1) {
+                    int start = tempIndex + 7;
+                    int end = weatherData.indexOf(",", start);
+                    temperature = weatherData.substring(start, end) + " °C";
+                }
+            }
+        } catch (Exception e) {
+            weatherData = "Error: " + e.getMessage();
+        }
+    }
+
+    %>
+    
+            
+<%
+String googleMapApiKey = "AIzaSyD0I_X-aRbhVKEgsmQFqh9NBBRJMYrgWTk";
+
+String mapUrl = "";
+
+if(location != null && !location.trim().isEmpty()){
+    mapUrl = "https://www.google.com/maps/embed/v1/place?key="+ googleMapApiKey+ "&q=" + URLEncoder.encode(location, "UTF-8");
+}
+%>
+    
+    
+  
 <div class="event-container">
     <div class="image-container">
-        <% if (base64Image != null && !base64Image.isEmpty()) { %>
+        <% if (base64Image != null) { %>
             <img src="data:image/jpeg;base64,<%= base64Image %>" alt="Event Image">
         <% } else { %>
             <img src="https://via.placeholder.com/600x400?text=Event+Image+Not+Available" alt="Event Image">
@@ -307,19 +383,42 @@
             <span>Location: <%= location %></span>
         </div>
         
+         <p><strong>Temperature:</strong> <%= temperature %></p>
+         
+         
+         
+         
+     
+         <div class="map-container">
+    <h3>Location Map</h3>
+
+    <iframe
+        width="100%"
+        height="300"
+        style="border:0;border-radius:15px;"
+        loading="lazy"
+        allowfullscreen
+        src="https://www.google.com/maps?q=<%= URLEncoder.encode(location, "UTF-8") %>&output=embed">
+    </iframe>
+
+</div>
+         
+ 
+         
+        
         <p class="description-text"><%= description %></p>
 
-        <% if (eventId > 0) { %>
-            <form action="booknow.jsp" method="GET" class="book-form">
-                <input type="hidden" name="event_name" value="<%= eventName %>">
-                <input type="hidden" name="event_id" value="<%= eventId %>">
-                <button type="submit" class="book-now-button">
-                    Book Tickets Now <i class="fa-solid fa-arrow-right"></i>
-                </button>
-            </form>
-        <% } else { %>
-            <p style="color: var(--accent); font-weight: bold;">Error: This event could not be verified in our listings.</p>
-        <% } %>
+        <form action="booknow.jsp" method="GET" class="book-form">
+            <input type="hidden" name="event_name" value="<%= eventName %>">
+            <input type="hidden" name="event_id" value="<%= eventId %>">
+            
+            
+                      
+            
+            <button type="submit" class="book-now-button">
+                Book Tickets Now <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </form>
     </div>
 </div>
 
